@@ -175,13 +175,15 @@ const EX = {
   docs: [{d:'Livret RH 2026.pdf',r:'règles internes à jour'},{d:'Organigramme.xlsx',r:'qui fait quoi'}],
   modifs: {projet:"Guide d'accueil des nouveaux salariés",conv:'Nouvelle conversation',pnom:'Instructions du projet',version:'v2 du 3 décembre',actuel:"Ce projet a pour but : rédiger un guide d'accueil pour les nouveaux salariés.\n<role>\nTu es un rédacteur. Rédige des textes complets et détaillés.\n</role>",rolep:"Cadrer Claude pour la rédaction du guide d'accueil",produit:'Des textes trop longs et trop formels',resultat:'Des sections courtes, au ton simple, qui tutoient le lecteur',conserver:'La balise <regles> en entier',vers:'Version complète du prompt mis à jour',explic:'Oui, une ligne par modification'},
   mods: [{p:'Rédige des textes complets et détaillés.',t:'Modification',pb:"Les sections font plus d'une page",c:'Limiter chaque section à 150 mots',k:'Aucune section ne dépasse 150 mots'},{p:'',t:'Ajout',pb:'Le lecteur est vouvoyé',c:'Ajouter dans <role> : Tu tutoies le lecteur.',k:'Le guide tutoie le lecteur partout'}],
-  simple: {ptype:'Image',sujet:'Un phare breton battu par la tempête',style:"peinture à l'huile",cadrage:'plan large depuis la plage',lumiere:'ciel orageux, dernière lueur du soir',couleurs:'bleus profonds et orange',ratio:'16:9',eviter:'texte, signature'}
+  simple: {ptype:'Image',v:{Image:{sujet:'Un phare breton battu par la tempête',style:"peinture à l'huile",cadrage:'plan large depuis la plage',lumiere:'ciel orageux, dernière lueur du soir',couleurs:'bleus profonds et orange',ratio:'16:9',eviter:'texte, signature'}}}
 };
 const blankMod = () => ({p:'',t:'',pb:'',c:'',k:''});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
 if (!S || !S.projet) S = {projet:{...EX.projet},docs:EX.docs.map(x=>({...x})),modifs:{...EX.modifs},mods:EX.mods.map(x=>({...x})),ex:{projet:true,modifs:true}};
-if (!S.simple) { S.simple = {...EX.simple}; S.ex.simple = true; }
+const exSimple = () => JSON.parse(JSON.stringify(EX.simple));
+if (!S.simple || !S.simple.v) { S.simple = exSimple(); S.ex.simple = true; }
+const cur = () => (S.simple.v[S.simple.ptype] ||= {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -201,12 +203,12 @@ $('f-simple').innerHTML = form('simple', FS0);
 
 function drawSimple() {
   const fs = FS[S.simple.ptype];
-  $('f-simple2').innerHTML = fs ? form('simple', [['2. Votre demande', fs]]) : '';
-  $('f-simple2').querySelectorAll('[data-k]').forEach(el => { el.value = S.simple[el.dataset.k] || ''; });
+  $('f-simple2').innerHTML = fs ? form('sv', [['2. Votre demande', fs]]) : '';
+  if (fs) $('f-simple2').querySelectorAll('[data-k]').forEach(el => { el.value = cur()[el.dataset.k] || ''; });
 }
 function fill() {
   drawSimple();
-  document.querySelectorAll('[data-s][data-k]').forEach(el => { el.value = S[el.dataset.s][el.dataset.k] || ''; });
+  document.querySelectorAll('[data-s][data-k]:not([data-s=sv])').forEach(el => { el.value = S[el.dataset.s][el.dataset.k] || ''; });
   drawDocs(); drawMods();
 }
 function drawDocs() {
@@ -263,7 +265,7 @@ function buildModifs() {
   return o;
 }
 function buildSimple() {
-  const s = S.simple, t = s.ptype;
+  const t = S.simple.ptype, s = t ? cur() : {};
   const c = x => v(x).replace(/\.$/, '');
   const lines = pairs => pairs.filter(([, x]) => v(x)).map(([l, x]) => `${l} : ${c(x)}`).join('\n');
   const join = (...b) => b.filter(Boolean).join('\n\n');
@@ -297,7 +299,8 @@ function render() {
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.s) { S[t.dataset.s][t.dataset.k] = t.value; if (t.dataset.k === 'ptype') drawSimple(); }
+  if (t.dataset.s === 'sv') cur()[t.dataset.k] = t.value;
+  else if (t.dataset.s) { S[t.dataset.s][t.dataset.k] = t.value; if (t.dataset.k === 'ptype') drawSimple(); }
   else if (t.dataset.doc) S.docs[+t.dataset.doc][t.dataset.f] = t.value;
   else if (t.dataset.mod) S.mods[+t.dataset.mod][t.dataset.f] = t.value;
   else return;
@@ -331,10 +334,10 @@ document.addEventListener('click', e => {
   else if (d.delmod) { S.mods.splice(+d.delmod, 1); if (!S.mods.length) S.mods.push(blankMod()); drawMods(); render(); }
   else if (d.up || d.down) { const i = +(d.up ?? d.down), j = d.up ? i - 1 : i + 1; [S.mods[i], S.mods[j]] = [S.mods[j], S.mods[i]]; drawMods(); render(); $((d.up ? 'mp' : 'mp') + j).focus(); }
   else if (d.reset) ask(d.reset === 'projet' ? 'Vider tous les champs de l’onglet « Nouveau projet » ?' : d.reset === 'simple' ? 'Vider tous les champs de l’onglet « Prompt simple » ?' : 'Vider tous les champs de l’onglet « Modifications » ?', () => {
-    if (d.reset === 'projet') { S.projet = {}; S.docs = [{d:'',r:''}]; } else if (d.reset === 'simple') { S.simple = {ptype: S.simple.ptype}; } else { S.modifs = {}; S.mods = [blankMod()]; }
+    if (d.reset === 'projet') { S.projet = {}; S.docs = [{d:'',r:''}]; } else if (d.reset === 'simple') { S.simple.v[S.simple.ptype] = {}; } else { S.modifs = {}; S.mods = [blankMod()]; }
     S.ex[d.reset] = false; fill(); render();
   });
-  else if (d.ex) { if (d.ex === 'projet') { S.projet = {...EX.projet}; S.docs = EX.docs.map(x=>({...x})); } else if (d.ex === 'simple') { S.simple = {...EX.simple}; } else { S.modifs = {...EX.modifs}; S.mods = EX.mods.map(x=>({...x})); } S.ex[d.ex] = true; fill(); render(); }
+  else if (d.ex) { if (d.ex === 'projet') { S.projet = {...EX.projet}; S.docs = EX.docs.map(x=>({...x})); } else if (d.ex === 'simple') { S.simple = exSimple(); } else { S.modifs = {...EX.modifs}; S.mods = EX.mods.map(x=>({...x})); } S.ex[d.ex] = true; fill(); render(); }
 });
 $('add-doc').onclick = () => { S.docs.push({d:'',r:''}); drawDocs(); render(); $('dd' + (S.docs.length - 1)).focus(); };
 $('add-mod').onclick = () => { S.mods.push(blankMod()); drawMods(); render(); $('mp' + (S.mods.length - 1)).focus(); };
