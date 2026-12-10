@@ -1,5 +1,5 @@
 // Réseau d'abord (les mises à jour arrivent tout de suite), cache en secours hors connexion.
-const CACHE = 'atelier-prompts-v1';
+const CACHE = 'atelier-prompts-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

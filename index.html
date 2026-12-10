@@ -77,6 +77,7 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 "Overpass
   <nav class="tabs">
     <a href="#projet" id="t-projet">Nouveau projet</a>
     <a href="#modifs" id="t-modifs">Modifications d'un prompt</a>
+    <a href="#simple" id="t-simple">Prompt simple (toute IA)</a>
   </nav>
 </header>
 
@@ -115,6 +116,18 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 "Overpass
         <pre id="o-mod"></pre><p class="where">À envoyer dans la conversation du projet concerné.</p></div>
     </aside>
   </div>
+
+  <div class="view wrap" id="v-simple" hidden>
+    <div>
+      <div class="bar"><button class="sm" data-reset="simple">Vider le formulaire</button><button class="sm" data-ex="simple">Remettre l'exemple</button><small id="note-simple"></small></div>
+      <div id="f-simple"></div>
+      <div id="f-simple2"></div>
+    </div>
+    <aside class="out">
+      <div class="card"><div class="hd"><h3>Prompt</h3><span class="n" id="n-simple"></span><button class="go" data-copy="simple">Copier</button></div>
+        <pre id="o-simple"></pre><p class="where">À coller dans n'importe quelle IA : ChatGPT, Gemini, Mistral, Midjourney, Suno…</p></div>
+    </aside>
+  </div>
 </main>
 
 <div class="mbar"><button class="go" id="m-copy1">Copier les instructions</button><button class="go" id="m-copy2">Copier le message</button></div>
@@ -129,7 +142,17 @@ const L = {
   conv: ['Nouvelle conversation', "Suite d'un échange existant"],
   type: ['Correction', 'Modification', 'Ajout', 'Suppression', 'Reformulation', 'Mise à jour'],
   vers: ['Version complète du prompt mis à jour', 'Seulement les passages modifiés'],
-  explic: ['Non', 'Oui, une ligne par modification', 'Oui, explication détaillée']
+  explic: ['Non', 'Oui, une ligne par modification', 'Oui, explication détaillée'],
+  ptype: ['Document ou texte', 'Image', 'Vidéo', 'Musique', 'Autre']
+};
+const FS0 = [['1. Type de prompt', [['ptype','Type de prompt',"Les champs s'adaptent au type choisi",'ptype']]]];
+const PLUS = ['plus','Précisions supplémentaires','',2];
+const FS = {
+  'Document ou texte': [['nature','Type de document','Ex. : mail, compte rendu, lettre, article',1],['sujet','Sujet','Ce dont le texte doit parler',2],['public','Destinataire ou public','',1],['ton','Ton','Ex. : formel, cordial, direct',1],['longueur','Longueur','Ex. : 200 mots, une page',1],['inclure','Points à inclure','',2],['eviter','À éviter','',2],['forme','Mise en forme','Ex. : titres, liste, tableau',1],PLUS],
+  'Image': [['sujet','Sujet',"Ce qu'on doit voir",2],['style','Style','Ex. : photo réaliste, aquarelle, illustration, 3D',1],['cadrage','Cadrage et composition','Ex. : gros plan, plan large, vue de dessus',1],['lumiere','Lumière et ambiance','Ex. : coucher de soleil, néons, brume',1],['couleurs','Couleurs dominantes','',1],['ratio','Format','Ex. : 16:9, carré, portrait 9:16',1],['eviter','À éviter','Ex. : texte dans l’image, mains déformées',1],PLUS],
+  'Vidéo': [['sujet','Scène',"Ce qu'on voit au départ",2],['action','Action','Ce qui se passe pendant le plan',2],['style','Style','Ex. : cinéma, documentaire, animation',1],['camera','Mouvement de caméra','Ex. : plan fixe, travelling, vue de drone',1],['lumiere','Lumière et ambiance','',1],['son','Son','Ex. : bruitages, musique calme, sans son',1],['duree','Durée','Ex. : 8 secondes',1],['ratio','Format','Ex. : 16:9, vertical 9:16',1],['eviter','À éviter','',1],PLUS],
+  'Musique': [['genre','Genre','Ex. : reggae, rock, électro',1],['ambiance','Ambiance','Ex. : mélancolique, festive',1],['instruments','Instruments','',1],['tempo','Tempo','Ex. : lent, 120 BPM',1],['voix','Voix','Ex. : voix féminine, chœurs, instrumental',1],['sujet','Thème des paroles','Laisser vide pour un instrumental',2],['duree','Durée','',1],['eviter','À éviter',"Pas de noms d'artistes : beaucoup d'IA musicales les refusent",1],PLUS],
+  'Autre': [['sujet','Ce que je veux obtenir','',2],['contexte','Contexte','',2],['contraintes','Contraintes','',2],['forme','Format de la réponse','',1],PLUS]
 };
 const FP = [
   ['1. Le projet', [['nom','Nom du projet','',1],['but','But du projet','Une phrase',2],['livrables','Livrables attendus','',2],['echeances','Échéance(s)','',1],['criteres','Critères de réussite','',2]]],
@@ -151,12 +174,14 @@ const EX = {
   projet: {nom:"Guide d'accueil des nouveaux salariés",but:"Rédiger un guide d'accueil clair pour les nouveaux arrivants de l'entreprise",livrables:"Un guide de 15 pages et une check-list d'arrivée d'une page",echeances:'Version finale le 31 janvier',criteres:'Un nouvel arrivant trouve seul les réponses à ses questions de la première semaine',situation:'Les informations sont éparpillées dans plusieurs mails et documents RH',public:'Nouveaux salariés, managers, service RH',role:'un rédacteur spécialisé en communication interne',registre:'Tutoiement',ton:'simple et bienveillant',autonomie:"Propose et attends ma validation avant d'agir",format:'Réponses courtes, titres clairs, listes à puces',exclus:'Les sujets de paie et de contrat de travail',etape1:'Proposer le sommaire du guide'},
   docs: [{d:'Livret RH 2026.pdf',r:'règles internes à jour'},{d:'Organigramme.xlsx',r:'qui fait quoi'}],
   modifs: {projet:"Guide d'accueil des nouveaux salariés",conv:'Nouvelle conversation',pnom:'Instructions du projet',version:'v2 du 3 décembre',actuel:"Ce projet a pour but : rédiger un guide d'accueil pour les nouveaux salariés.\n<role>\nTu es un rédacteur. Rédige des textes complets et détaillés.\n</role>",rolep:"Cadrer Claude pour la rédaction du guide d'accueil",produit:'Des textes trop longs et trop formels',resultat:'Des sections courtes, au ton simple, qui tutoient le lecteur',conserver:'La balise <regles> en entier',vers:'Version complète du prompt mis à jour',explic:'Oui, une ligne par modification'},
-  mods: [{p:'Rédige des textes complets et détaillés.',t:'Modification',pb:"Les sections font plus d'une page",c:'Limiter chaque section à 150 mots',k:'Aucune section ne dépasse 150 mots'},{p:'',t:'Ajout',pb:'Le lecteur est vouvoyé',c:'Ajouter dans <role> : Tu tutoies le lecteur.',k:'Le guide tutoie le lecteur partout'}]
+  mods: [{p:'Rédige des textes complets et détaillés.',t:'Modification',pb:"Les sections font plus d'une page",c:'Limiter chaque section à 150 mots',k:'Aucune section ne dépasse 150 mots'},{p:'',t:'Ajout',pb:'Le lecteur est vouvoyé',c:'Ajouter dans <role> : Tu tutoies le lecteur.',k:'Le guide tutoie le lecteur partout'}],
+  simple: {ptype:'Image',sujet:'Un phare breton battu par la tempête',style:"peinture à l'huile",cadrage:'plan large depuis la plage',lumiere:'ciel orageux, dernière lueur du soir',couleurs:'bleus profonds et orange',ratio:'16:9',eviter:'texte, signature'}
 };
 const blankMod = () => ({p:'',t:'',pb:'',c:'',k:''});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
 if (!S || !S.projet) S = {projet:{...EX.projet},docs:EX.docs.map(x=>({...x})),modifs:{...EX.modifs},mods:EX.mods.map(x=>({...x})),ex:{projet:true,modifs:true}};
+if (!S.simple) { S.simple = {...EX.simple}; S.ex.simple = true; }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -172,8 +197,15 @@ const form = (scope, groups) => groups.map(([t, fs]) => `<section class="st"><h2
 $('f-projet').innerHTML = form('projet', FP);
 $('f-modifs').innerHTML = form('modifs', FM);
 $('f-modifs2').innerHTML = form('modifs', FM2);
+$('f-simple').innerHTML = form('simple', FS0);
 
+function drawSimple() {
+  const fs = FS[S.simple.ptype];
+  $('f-simple2').innerHTML = fs ? form('simple', [['2. Votre demande', fs]]) : '';
+  $('f-simple2').querySelectorAll('[data-k]').forEach(el => { el.value = S.simple[el.dataset.k] || ''; });
+}
 function fill() {
+  drawSimple();
   document.querySelectorAll('[data-s][data-k]').forEach(el => { el.value = S[el.dataset.s][el.dataset.k] || ''; });
   drawDocs(); drawMods();
 }
@@ -230,19 +262,42 @@ function buildModifs() {
   o += `Applique uniquement les modifications listées, dans l'ordre indiqué, sans toucher au reste du prompt. Si une modification est ambiguë ou si deux modifications se contredisent, pose-moi la question avant de modifier.\n\nUne fois terminé, présente pour chaque modification (M1, M2…) le passage avant / après, puis ${m.vers === 'Seulement les passages modifiés' ? "rien d'autre." : 'la version complète du prompt mis à jour.'} Signale tout effet possible sur d'autres parties du projet.`;
   return o;
 }
+function buildSimple() {
+  const s = S.simple, t = s.ptype;
+  const c = x => v(x).replace(/\.$/, '');
+  const lines = pairs => pairs.filter(([, x]) => v(x)).map(([l, x]) => `${l} : ${c(x)}`).join('\n');
+  const join = (...b) => b.filter(Boolean).join('\n\n');
+  if (t === 'Document ou texte') return join(`Rédige ${v(s.nature) ? 'ce document : ' + c(s.nature) : 'un texte'}.`,
+    lines([['Sujet', s.sujet], ['Destinataire', s.public], ['Ton', s.ton], ['Longueur', s.longueur], ['Points à inclure', s.inclure], ['À éviter', s.eviter], ['Mise en forme', s.forme], ['Précisions', s.plus]]),
+    "Si une information importante te manque, pose-moi la question avant de rédiger.");
+  if (t === 'Image') {
+    const d = [s.sujet, s.style, s.cadrage, s.lumiere, v(s.couleurs) && 'couleurs dominantes : ' + c(s.couleurs)].filter(x => v(x)).map(c).join(', ');
+    return join(d && `Crée une image : ${d}.`, lines([['Format', s.ratio], ['À éviter', s.eviter], ['Précisions', s.plus]]));
+  }
+  if (t === 'Vidéo') return join([v(s.sujet) && `Crée une vidéo : ${c(s.sujet)}.`, v(s.action) && `${c(s.action)}.`].filter(Boolean).join(' '),
+    lines([['Style', s.style], ['Caméra', s.camera], ['Lumière et ambiance', s.lumiere], ['Son', s.son], ['Durée', s.duree], ['Format', s.ratio], ['À éviter', s.eviter], ['Précisions', s.plus]]));
+  if (t === 'Musique') {
+    const d = [s.genre, s.ambiance, s.instruments, v(s.tempo) && 'tempo ' + c(s.tempo), s.voix].filter(x => v(x)).map(c).join(', ');
+    return join(d && `Crée un morceau : ${d}.`, lines([['Thème des paroles', s.sujet], ['Durée', s.duree], ['À éviter', s.eviter], ['Précisions', s.plus]]));
+  }
+  if (t === 'Autre') return join(lines([['Objectif', s.sujet], ['Contexte', s.contexte], ['Contraintes', s.contraintes], ['Format de la réponse', s.forme], ['Précisions', s.plus]]),
+    "Si ma demande est ambiguë, pose-moi une question avant de répondre.");
+  return '';
+}
 const OUT = {};
 const count = s => `${s.length.toLocaleString('fr-FR')} caractères`;
 function render() {
   const p = buildProjet();
-  OUT.instr = p.instr; OUT.first = p.first; OUT.mod = buildModifs();
-  for (const k of ['instr', 'first', 'mod']) { $('o-' + k).textContent = OUT[k]; $('n-' + k).textContent = count(OUT[k]); }
-  for (const s of ['projet', 'modifs']) $('note-' + s).textContent = S.ex[s] ? 'Exemple pré-rempli : videz le formulaire pour commencer.' : '';
+  OUT.instr = p.instr; OUT.first = p.first; OUT.mod = buildModifs(); OUT.simple = buildSimple();
+  for (const k of ['instr', 'first', 'mod', 'simple']) { $('o-' + k).textContent = OUT[k]; $('n-' + k).textContent = count(OUT[k]); }
+  if (!S.simple.ptype) $('o-simple').textContent = 'Choisissez un type de prompt pour commencer.';
+  for (const s of ['projet', 'modifs', 'simple']) $('note-' + s).textContent = S.ex[s] ? 'Exemple pré-rempli : videz le formulaire pour commencer.' : '';
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
 }
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.s) S[t.dataset.s][t.dataset.k] = t.value;
+  if (t.dataset.s) { S[t.dataset.s][t.dataset.k] = t.value; if (t.dataset.k === 'ptype') drawSimple(); }
   else if (t.dataset.doc) S.docs[+t.dataset.doc][t.dataset.f] = t.value;
   else if (t.dataset.mod) S.mods[+t.dataset.mod][t.dataset.f] = t.value;
   else return;
@@ -275,23 +330,22 @@ document.addEventListener('click', e => {
   else if (d.deldoc) { S.docs.splice(+d.deldoc, 1); drawDocs(); render(); }
   else if (d.delmod) { S.mods.splice(+d.delmod, 1); if (!S.mods.length) S.mods.push(blankMod()); drawMods(); render(); }
   else if (d.up || d.down) { const i = +(d.up ?? d.down), j = d.up ? i - 1 : i + 1; [S.mods[i], S.mods[j]] = [S.mods[j], S.mods[i]]; drawMods(); render(); $((d.up ? 'mp' : 'mp') + j).focus(); }
-  else if (d.reset) ask(d.reset === 'projet' ? 'Vider tous les champs de l’onglet « Nouveau projet » ?' : 'Vider tous les champs de l’onglet « Modifications » ?', () => {
-    if (d.reset === 'projet') { S.projet = {}; S.docs = [{d:'',r:''}]; } else { S.modifs = {}; S.mods = [blankMod()]; }
+  else if (d.reset) ask(d.reset === 'projet' ? 'Vider tous les champs de l’onglet « Nouveau projet » ?' : d.reset === 'simple' ? 'Vider tous les champs de l’onglet « Prompt simple » ?' : 'Vider tous les champs de l’onglet « Modifications » ?', () => {
+    if (d.reset === 'projet') { S.projet = {}; S.docs = [{d:'',r:''}]; } else if (d.reset === 'simple') { S.simple = {ptype: S.simple.ptype}; } else { S.modifs = {}; S.mods = [blankMod()]; }
     S.ex[d.reset] = false; fill(); render();
   });
-  else if (d.ex) { if (d.ex === 'projet') { S.projet = {...EX.projet}; S.docs = EX.docs.map(x=>({...x})); } else { S.modifs = {...EX.modifs}; S.mods = EX.mods.map(x=>({...x})); } S.ex[d.ex] = true; fill(); render(); }
+  else if (d.ex) { if (d.ex === 'projet') { S.projet = {...EX.projet}; S.docs = EX.docs.map(x=>({...x})); } else if (d.ex === 'simple') { S.simple = {...EX.simple}; } else { S.modifs = {...EX.modifs}; S.mods = EX.mods.map(x=>({...x})); } S.ex[d.ex] = true; fill(); render(); }
 });
 $('add-doc').onclick = () => { S.docs.push({d:'',r:''}); drawDocs(); render(); $('dd' + (S.docs.length - 1)).focus(); };
 $('add-mod').onclick = () => { S.mods.push(blankMod()); drawMods(); render(); $('mp' + (S.mods.length - 1)).focus(); };
 
 function route() {
-  const t = location.hash === '#modifs' ? 'modifs' : 'projet';
-  $('v-projet').hidden = t !== 'projet'; $('v-modifs').hidden = t !== 'modifs';
-  $('t-projet').toggleAttribute('aria-current', false); $('t-modifs').toggleAttribute('aria-current', false);
+  const t = location.hash === '#modifs' ? 'modifs' : location.hash === '#simple' ? 'simple' : 'projet';
+  for (const x of ['projet', 'modifs', 'simple']) { $('v-' + x).hidden = t !== x; $('t-' + x).toggleAttribute('aria-current', false); }
   $('t-' + t).setAttribute('aria-current', 'page');
   $('m-copy1').textContent = t === 'projet' ? 'Copier les instructions' : 'Copier le prompt';
   $('m-copy2').hidden = t !== 'projet';
-  $('m-copy1').onclick = e => copy(t === 'projet' ? 'instr' : 'mod', e.currentTarget);
+  $('m-copy1').onclick = e => copy(t === 'projet' ? 'instr' : t === 'modifs' ? 'mod' : 'simple', e.currentTarget);
   $('m-copy2').onclick = e => copy('first', e.currentTarget);
 }
 window.addEventListener('hashchange', route);
