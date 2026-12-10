@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atelier de prompts</title>
 <meta name="claude:search" content="Formulaire en deux onglets pour rédiger des prompts destinés à Claude : un onglet pour démarrer un projet (instructions du projet et premier message), un onglet pour demander des modifications numérotées sur un prompt existant. Le prompt final se construit en direct à droite et se copie d'un clic. Ressemble à un générateur de prompts ou à une fiche de cadrage.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#173847">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -292,6 +296,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 fill(); render(); route();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>
